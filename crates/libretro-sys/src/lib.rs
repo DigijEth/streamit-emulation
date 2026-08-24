@@ -1,9 +1,8 @@
 //! Raw FFI declarations for the libretro API.
 //!
-//! Hand-written rather than bindgen-generated: the API is small, stable
-//! (v1 since 2012), and hand-writing it means no `libretro.h` needs to be
-//! present at build time and no bindgen/libclang toolchain is required to
-//! build this crate on any platform.
+//! Declared directly so that building requires neither `libretro.h` on
+//! the system nor a bindgen/libclang toolchain. The API has been stable at
+//! v1 since 2012.
 //!
 //! # Licensing
 //!
@@ -16,13 +15,11 @@
 //!
 //! # Scope
 //!
-//! This covers the parts of the API a real frontend needs: lifecycle,
-//! A/V info, the six frontend callbacks, game load/unload, save states,
-//! memory regions, and the environment commands we actually handle. The
-//! long tail of rarely-implemented environment commands is deliberately
-//! absent — [`env`] documents the numeric values so unhandled ones can be
-//! recognised in logs and added when a core turns out to need them, rather
-//! than transcribing all ~80 up front and pretending they're supported.
+//! Covers lifecycle, A/V info, the six frontend callbacks, game
+//! load/unload, save states, memory regions, and the environment commands
+//! the host handles. [`env`] carries the numeric values for the rest so
+//! unhandled commands are identifiable in logs and can be added when a core
+//! needs one.
 
 #![allow(non_camel_case_types)]
 
@@ -38,8 +35,8 @@ pub const RETRO_API_VERSION: c_uint = 1;
 // ---------------------------------------------------------------------------
 
 /// Catch-all core→frontend channel. Returns `true` if the command was
-/// understood and handled; returning `false` is normal and expected for
-/// anything the frontend doesn't implement — cores are written to cope.
+/// understood and handled. Returning `false` for unimplemented commands is
+/// normal; cores are written to cope with it.
 pub type retro_environment_t = unsafe extern "C" fn(cmd: c_uint, data: *mut c_void) -> bool;
 
 /// One video frame. `data` is null when the core is telling us to re-show
@@ -402,11 +399,9 @@ pub mod log_level {
 
 /// The platform-native dynamic library extension for libretro cores.
 ///
-/// Cross-platform from the outset rather than assuming Windows: cores ship
-/// as `.dll`, `.so`, and `.dylib`, and the same core name means a
-/// different filename on each. Note the official libretro buildbot names
-/// cores `<name>_libretro.<ext>` on every platform, which is the
-/// convention core discovery relies on.
+/// Cores ship as `.dll`, `.so`, or `.dylib` depending on the host. The
+/// official libretro buildbot names them `<name>_libretro.<ext>` on every
+/// platform, which is the convention core discovery relies on.
 pub const CORE_EXTENSION: &str = if cfg!(target_os = "windows") {
     "dll"
 } else if cfg!(target_os = "macos") {
