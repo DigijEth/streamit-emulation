@@ -1,0 +1,7 @@
+[package]
+name = "libretro-sys"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Raw FFI declarations for the libretro API (hand-written, no bindgen)"

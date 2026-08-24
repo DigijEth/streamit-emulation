@@ -1,0 +1,12 @@
+/target
+# Emulator cores are never committed: they carry their own (often GPL)
+# licenses and are fetched by the user at runtime from the official
+# libretro buildbot. See README.md.
+/cores
+*.dll
+*.so
+*.dylib
+# ROMs and BIOS/firmware are never committed under any circumstances.
+/roms
+/system
+*.log
