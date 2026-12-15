@@ -10,6 +10,11 @@ Sections: **Added**, **Changed**, **Fixed**, **Removed**, **Build**.
 ## [Unreleased]
 
 ### Added
+- `streamit-emulation::native_config`: a core's own config files and an INI
+  editor that keeps comments, order and unknown keys. Dolphin's `Dolphin.ini`
+  and `GFX.ini` are described, with where the core keeps them (save folder,
+  else `system/dolphin-emu`) and the 82 keys it overwrites from its libretro
+  options at every launch, taken from `libretro/dolphin` at `255dd775a`.
 - `streamit-emulation` — the facade the StreamIt client uses. Holds the
   libretro buildbot core catalogue:
   - **Stable** channel (default): cores come out of the RetroArch stable

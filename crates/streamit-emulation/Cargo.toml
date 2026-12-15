@@ -16,3 +16,6 @@ libretro-sys = { workspace = true }
 md-5 = { workspace = true }
 sevenz-rust2 = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"
