@@ -32,6 +32,32 @@ Sections: **Added**, **Changed**, **Fixed**, **Removed**, **Build**.
   (DualSense adaptive triggers, lightbar, rumble).
 - `emu-input-gilrs` — gamepad backend over gilrs.
 - This changelog, and the README's crate list.
+- `streamit-emulation::core_info`: libretro's core info files for every core
+  in `PUBLISHED_CORES`, embedded (`data/core-info/`, copied unmodified from
+  `libretro/libretro-core-info` at `949b1ff`, MIT, with the licence alongside
+  as `COPYING`) and parsed into `CoreInfo`: name, authors, licence,
+  description, extensions, cheat support, and the firmware list with
+  known-good MD5s.
+- `streamit-emulation::bios`: `check_bios` reports each firmware file as
+  present, missing, wrong version (MD5 mismatch) or unreadable, with a
+  required/optional summary. Uses `md-5`.
+- `streamit-emulation::core_options`: `OptFile`, RetroArch's per-core `.opt`
+  format (read and write, with unknown keys kept), plus `core_options_path`
+  for RetroArch's `config/<core>/<core>.opt` layout.
+- `libretro-host::options`: `probe_core_options` loads a core, records the
+  options it declares (`SET_VARIABLES`, `SET_CORE_OPTIONS[_INTL]`,
+  `SET_CORE_OPTIONS_V2[_INTL]` with categories, `SET_CORE_OPTIONS_DISPLAY`)
+  and unloads it. Only one probe runs at a time per process. Checked against
+  real Snes9x, mGBA and SwanStation builds; an ignored test downloads and
+  probes Snes9x and mGBA.
+- `libretro-sys`: the core-options structs, and the remaining environment
+  command numbers the probe answers.
+- `emu-gamedb`: `FixesDatabase::game_count`, the number of games with fixes
+  on one system.
+
+### Fixed
+- `libretro-sys`: `env::SET_MEMORY_MAPS` now carries libretro's experimental
+  flag (`36 | 0x10000`), matching `libretro.h`.
 
 ## [0.1.0] - 2026-08-24
 

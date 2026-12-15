@@ -11,3 +11,7 @@ libloading = { workspace = true }
 libretro-sys = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+# Only for the ignored real-core test, which unpacks buildbot nightly zips.
+zip = { version = "2", default-features = false, features = ["deflate"] }

@@ -55,11 +55,15 @@ Use this with games you legally own, or with homebrew.
 
 - `libretro-sys` — raw FFI declarations for the libretro API. Hand-written,
   so no `libretro.h` or bindgen toolchain is needed to build.
-- `libretro-host` — finds installed cores and loads them.
+- `libretro-host` — finds installed cores and loads them, and probes a core
+  for the options it declares (load, `retro_init`, record, unload).
 - `streamit-emulation` — the facade the StreamIt client uses: the libretro
   buildbot core catalogue (stable bundles by default, nightlies opt-in,
-  archived stable builds for withdrawn cores) and stable-bundle extraction.
-  Never touches the network itself.
+  archived stable builds for withdrawn cores), stable-bundle extraction,
+  libretro's core info files for every catalogued core (embedded; MIT, from
+  `libretro-core-info`), BIOS verification against their MD5s, and
+  RetroArch-format `.opt` files for per-core option values. Never touches the
+  network itself.
 - `emu-gamedb` — per-game fixes, keyed by the game id the StreamIt server
   supplies. Bundles data converted from the PCSX2, DuckStation and Dolphin
   databases (GPL, attributed in each file's `source` block) plus StreamIt's

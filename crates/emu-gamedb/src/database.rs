@@ -219,6 +219,19 @@ impl FixesDatabase {
         self.len() == 0
     }
 
+    /// How many games the database has fixes for on one system: the number
+    /// of distinct keys, where a key is an exact game id or an id prefix.
+    ///
+    /// A prefix (Dolphin's family keys) covers every region of one game and
+    /// counts once; the same id in two sources (an upstream database and the
+    /// overlay) also counts once. This is the figure a settings screen means
+    /// by "per-game fixes for N games".
+    pub fn game_count(&self, system: &System) -> usize {
+        let exact = self.exact.keys().filter(|(s, _)| s == system).count();
+        let prefixes = self.prefixes.get(system).map_or(0, HashMap::len);
+        exact + prefixes
+    }
+
     pub(crate) fn source(&self, index: usize) -> &LoadedSource {
         &self.sources[index]
     }
@@ -281,6 +294,20 @@ mod tests {
             assert!(source.license.starts_with("GPL"), "{}", source.id);
             assert!(!source.url.is_empty());
         }
+    }
+
+    #[test]
+    fn game_counts_are_per_system_and_count_each_key_once() {
+        let db = FixesDatabase::bundled();
+        let ps2 = db.game_count(&System::Ps2);
+        let ps1 = db.game_count(&System::Ps1);
+        assert!(ps2 > 5000, "PCSX2's index covers thousands of games, got {ps2}");
+        assert!(ps1 > 1000, "{ps1}");
+        assert!(db.game_count(&System::GameCube) + db.game_count(&System::Wii) > 0);
+        assert_eq!(db.game_count(&System::Other("snes".into())), 0);
+        // Never more keys than PS2 entries exist across every source.
+        assert!(ps2 <= 6141, "{ps2}");
+        assert!(FixesDatabase::empty().game_count(&System::Ps2) == 0);
     }
 
     #[test]

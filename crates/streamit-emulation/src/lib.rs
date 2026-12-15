@@ -2,8 +2,15 @@
 //!
 //! The individual crates (`libretro-host`, `emu-input*`, `emu-gamedb`,
 //! `emu-romfetch`) each own one concern. This crate is where the pieces a
-//! client needs to *drive* them meet — today, the libretro buildbot core
-//! catalogue the client's core installer uses.
+//! client needs to *drive* them meet:
+//!
+//! - [`buildbot`] — the libretro buildbot core catalogue the client's core
+//!   installer uses;
+//! - [`core_info`] — libretro's own description of every catalogued core
+//!   (name, authors, licence, BIOS list), embedded;
+//! - [`bios`] — which of a core's BIOS files are in the system directory,
+//!   and whether they are the right dumps;
+//! - [`core_options`] — per-core option values in RetroArch's `.opt` format.
 //!
 //! # No network access here, on purpose
 //!
@@ -18,10 +25,19 @@
 //! see the repository README. Cores are different: they are the emulators
 //! themselves, published by the libretro project for exactly this use.
 
+pub mod bios;
 pub mod buildbot;
+pub mod core_info;
+pub mod core_options;
 
+pub use bios::{check_bios, md5_file, BiosReport, BiosSummary, FirmwareCheck, FirmwareState};
 pub use buildbot::{
     buildbot_core, buildbot_core_for, buildbot_core_on, extract_from_bundle, stable_available,
     BuildbotCore, BuildbotPlatform, BundleError, CoreChannel, CoreFetcher, CoreSource,
     StableBundle, ARCHIVED_STABLE, LATEST_STABLE, PUBLISHED_CORES,
 };
+pub use core_info::{
+    all_core_info, core_info, parse_core_info, CoreInfo, CoreInfoError, Firmware,
+    BUNDLED_CORE_INFO,
+};
+pub use core_options::{core_config_dir, core_options_path, OptFile};

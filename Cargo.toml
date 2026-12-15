@@ -40,3 +40,5 @@ hex = "0.4"
 crc32fast = "1.5"
 gilrs = "0.11"
 sevenz-rust2 = { version = "0.28", default-features = false }
+# BIOS verification against the MD5s in libretro's core info files.
+md-5 = "0.10"

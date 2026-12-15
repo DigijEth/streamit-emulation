@@ -23,7 +23,7 @@
 
 #![allow(non_camel_case_types)]
 
-use std::ffi::{c_char, c_int, c_uint, c_void};
+use std::ffi::{c_char, c_uint, c_void};
 
 /// The only API version any released core reports. A core returning
 /// anything else is either from the future or broken; the host refuses it
@@ -371,9 +371,12 @@ pub mod env {
     pub const GET_SAVE_DIRECTORY: c_uint = 31;
     /// Mid-run A/V change — the frontend must reconfigure its output.
     pub const SET_SYSTEM_AV_INFO: c_uint = 32;
+    pub const SET_PROC_ADDRESS_CALLBACK: c_uint = 33;
     pub const SET_SUBSYSTEM_INFO: c_uint = 34;
     pub const SET_CONTROLLER_INFO: c_uint = 35;
-    pub const SET_MEMORY_MAPS: c_uint = 36;
+    /// Carries the experimental flag in `libretro.h`; a frontend matching
+    /// the bare 36 would never see the command.
+    pub const SET_MEMORY_MAPS: c_uint = 36 | EXPERIMENTAL;
     /// Geometry-only change (aspect/size) that does not disturb timing.
     pub const SET_GEOMETRY: c_uint = 37;
     pub const GET_USERNAME: c_uint = 38;
@@ -382,10 +385,143 @@ pub mod env {
     /// provide, so a core that can do both Vulkan and GL picks the one we
     /// actually support well.
     pub const GET_PREFERRED_HW_RENDER: c_uint = 56;
-    /// The modern core-options format, superseding `SET_VARIABLES`.
-    pub const SET_CORE_OPTIONS: c_uint = 53;
-    pub const SET_CORE_OPTIONS_INTL: c_uint = 54;
+    /// Asks which core-options API the frontend speaks. The answer decides
+    /// which of `SET_VARIABLES`, `SET_CORE_OPTIONS*` or
+    /// `SET_CORE_OPTIONS_V2*` the core then uses to declare its options, so
+    /// a frontend that wants option categories must answer 2.
     pub const GET_CORE_OPTIONS_VERSION: c_uint = 52;
+    /// Options API v1: a flat [`retro_core_option_definition`] array.
+    pub const SET_CORE_OPTIONS: c_uint = 53;
+    /// v1 with a translated array beside the US English one.
+    pub const SET_CORE_OPTIONS_INTL: c_uint = 54;
+    /// Asks the frontend to show or hide one option in its menu.
+    pub const SET_CORE_OPTIONS_DISPLAY: c_uint = 55;
+    pub const GET_DISK_CONTROL_INTERFACE_VERSION: c_uint = 57;
+    pub const SET_DISK_CONTROL_EXT_INTERFACE: c_uint = 58;
+    pub const GET_MESSAGE_INTERFACE_VERSION: c_uint = 59;
+    pub const SET_MESSAGE_EXT: c_uint = 60;
+    pub const GET_INPUT_MAX_USERS: c_uint = 61;
+    pub const SET_AUDIO_BUFFER_STATUS_CALLBACK: c_uint = 62;
+    pub const SET_MINIMUM_AUDIO_LATENCY: c_uint = 63;
+    pub const SET_FASTFORWARDING_OVERRIDE: c_uint = 64;
+    pub const SET_CONTENT_INFO_OVERRIDE: c_uint = 65;
+    pub const GET_GAME_INFO_EXT: c_uint = 66;
+    /// Options API v2: [`retro_core_options_v2`], options grouped into
+    /// categories. The call returns `true` only when the frontend shows
+    /// categories, which tells the core whether to use the short
+    /// `desc_categorized` labels.
+    pub const SET_CORE_OPTIONS_V2: c_uint = 67;
+    /// v2 with a translated set beside the US English one.
+    pub const SET_CORE_OPTIONS_V2_INTL: c_uint = 68;
+    pub const SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK: c_uint = 69;
+    /// The core changing one of its own option values.
+    pub const SET_VARIABLE: c_uint = 70;
+    pub const GET_JIT_CAPABLE: c_uint = 74;
+    pub const GET_PLAYLIST_DIRECTORY: c_uint = 79;
+
+    /// Flag OR-ed into commands `libretro.h` marks experimental.
+    pub const EXPERIMENTAL: c_uint = 0x10000;
+    pub const SET_SERIALIZATION_QUIRKS: c_uint = 44;
+    pub const SET_SUPPORT_ACHIEVEMENTS: c_uint = 42 | EXPERIMENTAL;
+    pub const GET_VFS_INTERFACE: c_uint = 45 | EXPERIMENTAL;
+    pub const GET_AUDIO_VIDEO_ENABLE: c_uint = 47 | EXPERIMENTAL;
+    pub const GET_FASTFORWARDING: c_uint = 49 | EXPERIMENTAL;
+    pub const GET_INPUT_BITMASKS: c_uint = 51 | EXPERIMENTAL;
+}
+
+// ---------------------------------------------------------------------------
+// Core options
+// ---------------------------------------------------------------------------
+
+/// The most values one option may list (`RETRO_NUM_CORE_OPTION_VALUES_MAX`).
+///
+/// The value arrays below are fixed-size in the C structs, so this number is
+/// part of the ABI: getting it wrong misplaces every field after `values`.
+pub const NUM_CORE_OPTION_VALUES_MAX: usize = 128;
+
+/// One selectable value of an option. The list is terminated by an entry
+/// with a null `value`; `label` is optional and falls back to `value`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct retro_core_option_value {
+    pub value: *const c_char,
+    pub label: *const c_char,
+}
+
+/// Options API v1: one option. Arrays end with a null `key`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct retro_core_option_definition {
+    pub key: *const c_char,
+    pub desc: *const c_char,
+    pub info: *const c_char,
+    pub values: [retro_core_option_value; NUM_CORE_OPTION_VALUES_MAX],
+    /// Null means "the first value".
+    pub default_value: *const c_char,
+}
+
+/// Argument of [`env::SET_CORE_OPTIONS_INTL`]: the US English definitions,
+/// which are complete, and an optional translated set, which may be partial.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct retro_core_options_intl {
+    pub us: *const retro_core_option_definition,
+    pub local: *const retro_core_option_definition,
+}
+
+/// Options API v2: a category options can be filed under. Arrays end with
+/// a null `key`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct retro_core_option_v2_category {
+    pub key: *const c_char,
+    pub desc: *const c_char,
+    pub info: *const c_char,
+}
+
+/// Options API v2: one option.
+///
+/// `desc_categorized`/`info_categorized` are shorter labels for a frontend
+/// that shows the category heading above the option, so the label need not
+/// repeat it. Either may be null.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct retro_core_option_v2_definition {
+    pub key: *const c_char,
+    pub desc: *const c_char,
+    pub desc_categorized: *const c_char,
+    pub info: *const c_char,
+    pub info_categorized: *const c_char,
+    /// Null, or the key of one of the [`retro_core_option_v2_category`]s.
+    pub category_key: *const c_char,
+    pub values: [retro_core_option_value; NUM_CORE_OPTION_VALUES_MAX],
+    pub default_value: *const c_char,
+}
+
+/// Argument of [`env::SET_CORE_OPTIONS_V2`].
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct retro_core_options_v2 {
+    /// May be null when the core declares no categories.
+    pub categories: *const retro_core_option_v2_category,
+    pub definitions: *const retro_core_option_v2_definition,
+}
+
+/// Argument of [`env::SET_CORE_OPTIONS_DISPLAY`]: show or hide one option.
+/// Cores use it to hide options that do nothing in the current mode.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct retro_core_option_display {
+    pub key: *const c_char,
+    pub visible: bool,
+}
+
+/// Argument of [`env::SET_CORE_OPTIONS_V2_INTL`].
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct retro_core_options_v2_intl {
+    pub us: *const retro_core_options_v2,
+    pub local: *const retro_core_options_v2,
 }
 
 /// Log levels used by [`retro_log_callback`].
@@ -434,6 +570,31 @@ mod tests {
     #[test]
     fn hw_framebuffer_sentinel_is_not_a_plausible_pointer() {
         assert_eq!(HW_FRAME_BUFFER_VALID as usize, usize::MAX);
+    }
+
+    /// The option structs embed a fixed 128-entry value array, so a wrong
+    /// size here shifts `default_value` and every array element after the
+    /// first — the probe would read garbage rather than fail.
+    #[test]
+    fn core_option_structs_match_the_c_layout() {
+        use std::mem::size_of;
+        let ptr = size_of::<*const c_char>();
+        assert_eq!(size_of::<retro_core_option_value>(), 2 * ptr);
+        assert_eq!(
+            size_of::<retro_core_option_definition>(),
+            3 * ptr + NUM_CORE_OPTION_VALUES_MAX * 2 * ptr + ptr
+        );
+        assert_eq!(
+            size_of::<retro_core_option_v2_definition>(),
+            6 * ptr + NUM_CORE_OPTION_VALUES_MAX * 2 * ptr + ptr
+        );
+        assert_eq!(size_of::<retro_core_options_v2>(), 2 * ptr);
+    }
+
+    #[test]
+    fn experimental_commands_carry_the_flag() {
+        assert_eq!(env::SET_MEMORY_MAPS, 0x10024);
+        assert_eq!(env::GET_INPUT_BITMASKS, 0x10033);
     }
 
     /// Guards the SNES-vs-Xbox face-button trap documented on [`joypad`].
