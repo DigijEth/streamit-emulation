@@ -13,8 +13,12 @@
 //!
 //! 1. load the library ([`Core::load`] — API version and system info);
 //! 2. `retro_set_environment` with a callback that records the options;
-//! 3. `retro_init`, then `retro_deinit`;
+//! 3. only if nothing was declared yet: `retro_init`, the other callbacks
+//!    (after init, RetroArch's order), then `retro_deinit`;
 //! 4. unload the library.
+//!
+//! Every core in the catalogue is checked this way, each in its own process,
+//! by `examples/probe_core.rs`.
 //!
 //! The callback answers `GET_CORE_OPTIONS_VERSION` with 2, so a modern core
 //! declares its options *with categories* (`SET_CORE_OPTIONS_V2`). Older
@@ -40,7 +44,7 @@
 //! answered `false`, which every core is written to tolerate. Nothing here
 //! loads a game, and nothing here touches the network.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{c_char, c_uint, c_void, CStr, CString};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -229,6 +233,7 @@ pub fn probe_core_options(core_path: &Path, dirs: &ProbeDirs) -> Result<ProbeRep
         save_dir: to_c(&dirs.save)?,
         captured: None,
         hidden: HashSet::new(),
+        defaults: HashMap::new(),
     };
     *lock(&STATE) = Some(state);
     // Clears the state on every exit path, including a load failure. Declared
@@ -238,21 +243,41 @@ pub fn probe_core_options(core_path: &Path, dirs: &ProbeDirs) -> Result<ProbeRep
 
     let core = Core::load(core_path)?;
     let api = *core.api();
-    // SAFETY: the libretro setup order — set_environment, the other
-    // callbacks, then init — on a library `Core::load` has verified; the
-    // callbacks are `extern "C"` functions that never unwind.
+    // SAFETY: RetroArch's setup order — set_environment, init, then the
+    // video/audio/input callbacks — on a library `Core::load` has verified;
+    // the callbacks are `extern "C"` functions that never unwind.
+    //
+    // The order matters: cores are written against RetroArch, and some
+    // (Mesen) create the objects their `retro_set_video_refresh` writes into
+    // during `retro_init`, so setting the callbacks first crashes them.
     unsafe {
         (api.retro_set_environment)(environment);
-        (api.retro_set_video_refresh)(video_refresh);
-        (api.retro_set_audio_sample)(audio_sample);
-        (api.retro_set_audio_sample_batch)(audio_sample_batch);
-        (api.retro_set_input_poll)(input_poll);
-        (api.retro_set_input_state)(input_state);
-        (api.retro_init)();
-        (api.retro_deinit)();
+    }
+    // Nearly every core declares its options from `retro_set_environment`,
+    // and then there is nothing more to learn. `retro_init` is called only
+    // for a core that has declared nothing yet: running init and deinit with
+    // no game is not something RetroArch ever does, and some cores' deinit
+    // assumes a game was loaded (VBA-M shuts down a sound driver that only
+    // exists once a game runs, and crashes).
+    let declared_already = lock(&STATE).as_ref().is_some_and(|state| state.captured.is_some());
+    if !declared_already {
+        // SAFETY: as above.
+        unsafe {
+            trace_step("init");
+            (api.retro_init)();
+            (api.retro_set_video_refresh)(video_refresh);
+            (api.retro_set_audio_sample)(audio_sample);
+            (api.retro_set_audio_sample_batch)(audio_sample_batch);
+            (api.retro_set_input_poll)(input_poll);
+            (api.retro_set_input_state)(input_state);
+            trace_step("deinit");
+            (api.retro_deinit)();
+        }
     }
     let system_info = core.system_info().clone();
+    trace_step("unload");
     drop(core);
+    trace_step("done");
 
     let mut guard = lock(&STATE);
     let state = guard.as_mut().expect("probe state is set for the whole probe");
@@ -276,6 +301,7 @@ struct ProbeState {
     save_dir: CString,
     captured: Option<CoreOptions>,
     hidden: HashSet<String>,
+    defaults: HashMap<String, CString>,
 }
 
 struct ClearState;
@@ -298,6 +324,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 const MAX_ENTRIES: usize = 4096;
 
 unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
+    trace_step(&format!("environment command {cmd}"));
     match cmd {
         env::GET_CORE_OPTIONS_VERSION => {
             if data.is_null() {
@@ -358,12 +385,28 @@ unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
             true
         }
         env::GET_VARIABLE => {
-            // No stored values are handed over during a probe: the options
-            // being discovered are the core's defaults.
-            if let Some(var) = (data as *mut retro_variable).as_mut() {
+            // Answered with the option's default, as every frontend does.
+            // Saved values are not handed over: what is being discovered is
+            // the core's own defaults. Answering "no value" is allowed by the
+            // API, but some cores (Mesen, VBA-M) read the value without
+            // checking and crash on it.
+            let Some(var) = (data as *mut retro_variable).as_mut() else {
+                return false;
+            };
+            let Some(key) = text(var.key) else {
                 var.value = std::ptr::null();
+                return false;
+            };
+            match lock(&STATE).as_ref().and_then(|state| state.defaults.get(&key)) {
+                Some(value) => {
+                    var.value = value.as_ptr();
+                    true
+                }
+                None => {
+                    var.value = std::ptr::null();
+                    false
+                }
             }
-            false
         }
         env::GET_VARIABLE_UPDATE => {
             if data.is_null() {
@@ -436,8 +479,27 @@ unsafe fn give_path(data: *mut c_void, pick: impl FnOnce(&ProbeState) -> *const 
     }
 }
 
+/// With `STREAMIT_PROBE_TRACE` set, prints each step of a probe and every
+/// environment command to stderr, so a core that crashes the process shows
+/// where it stopped (see `examples/probe_core.rs`).
+fn trace_step(step: &str) {
+    if std::env::var_os("STREAMIT_PROBE_TRACE").is_some() {
+        eprintln!("probe: {step}");
+    }
+}
+
 fn store(options: CoreOptions) {
     if let Some(state) = lock(&STATE).as_mut() {
+        // Defaults handed out by GET_VARIABLE. Entries are only ever added:
+        // a core may still hold a pointer from an earlier answer, and a
+        // CString's buffer stays put while the map grows.
+        for option in &options.options {
+            if !state.defaults.contains_key(&option.key) {
+                if let Ok(value) = CString::new(option.default.clone()) {
+                    state.defaults.insert(option.key.clone(), value);
+                }
+            }
+        }
         state.captured = Some(options);
     }
 }

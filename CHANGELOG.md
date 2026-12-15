@@ -56,6 +56,17 @@ Sections: **Added**, **Changed**, **Fixed**, **Removed**, **Build**.
   on one system.
 
 ### Fixed
+- `libretro-host`: reading a core's options crashed the whole process for
+  Mesen and VBA-M. The probe now follows RetroArch's order (video, audio
+  and input callbacks are set after `retro_init`, where Mesen expects
+  them), runs `retro_init`/`retro_deinit` only for a core that has not
+  declared its options yet (VBA-M's deinit assumes a game was loaded), and
+  answers `GET_VARIABLE` with each option's default as every frontend does.
+  Checked against all 32 catalogued cores, nightly and 1.22.2 stable, each in
+  its own process: none crash.
+- `libretro-host`: `examples/probe_core.rs` probes one core and prints what it
+  declared; `STREAMIT_PROBE_TRACE=1` prints every step and environment
+  command, showing where a crashing core stopped.
 - `libretro-sys`: `env::SET_MEMORY_MAPS` now carries libretro's experimental
   flag (`36 | 0x10000`), matching `libretro.h`.
 
