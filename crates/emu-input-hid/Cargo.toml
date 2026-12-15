@@ -1,0 +1,13 @@
+[package]
+name = "emu-input-hid"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Device probe and raw-HID report codecs (DualSense, DualShock 4) for emu-input"
+
+[dependencies]
+crc32fast = { workspace = true }
+emu-input = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }

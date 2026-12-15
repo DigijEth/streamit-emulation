@@ -1,0 +1,13 @@
+[package]
+name = "libretro-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Loads libretro cores at runtime and discovers the ones a user has installed"
+
+[dependencies]
+libloading = { workspace = true }
+libretro-sys = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }

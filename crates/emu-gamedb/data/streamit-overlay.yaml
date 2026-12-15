@@ -1,0 +1,37 @@
+# This project's own per-game fixes.
+#
+# Same schema as the generated files, loaded last, so anything here wins over
+# the converted upstream data. It exists for the two cases upstream cannot
+# cover for us:
+#
+#   * a game none of the three databases has an entry for;
+#   * an entry that is right for the upstream emulator and wrong for the
+#     libretro core we actually run, which happens when a core reimplements a
+#     fix under a different name or does not need it at all.
+#
+# Written by hand. `gamedb-import` never touches this file.
+#
+# An entry looks like:
+#
+#   - system: ps2
+#     game_id: SCUS-97328
+#     title: Jak II
+#     settings:
+#       known_issues:
+#         - Audio desynchronises after a save-state load.
+#       hacks:
+#         - id: pcsx2.gs_hw_fix.halfPixelOffset
+#           value: 0
+#           reason: The libretro core applies this itself and doubles it.
+#
+# Nothing goes in here without a reason field saying what was observed. An
+# unexplained override is indistinguishable from a mistake six months later.
+
+version: 1
+source:
+  id: streamit
+  name: StreamIt overlay
+  url: https://github.com/DigijEth/streamit-emulation
+  license: GPL-3.0-or-later
+  upstream_file: crates/emu-gamedb/data/streamit-overlay.yaml
+entries: []

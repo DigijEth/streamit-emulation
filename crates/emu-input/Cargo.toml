@@ -1,0 +1,16 @@
+[package]
+name = "emu-input"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Binding vocabulary, device model and RetroPad router for the StreamIt emulator"
+
+[dependencies]
+libretro-sys = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

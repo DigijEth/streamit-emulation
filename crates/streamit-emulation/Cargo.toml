@@ -1,0 +1,12 @@
+[package]
+name = "streamit-emulation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Facade over StreamIt's libretro frontend crates: the core catalogue and the seams a client closes"
+
+[dependencies]
+libretro-sys = { workspace = true }
+sevenz-rust2 = { workspace = true }
+thiserror = { workspace = true }

@@ -1,0 +1,19 @@
+[package]
+name = "emu-gamedb"
+description = "Per-game fixes database for StreamIt's libretro frontend, keyed by the game id the server supplies"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# The crate's code is MIT. The YAML under `data/` is converted from the
+# PCSX2, DuckStation and Dolphin game databases and stays under those
+# projects' GPL licences; every resolved result carries their attribution
+# (see `Resolved::credits`).
+include = ["src/**", "data/**", "Cargo.toml"]
+
+[dependencies]
+serde = { workspace = true }
+serde_yaml_ng = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }

@@ -1,0 +1,12 @@
+[package]
+name = "emu-input-gilrs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "gilrs-backed InputBackend for emu-input"
+
+[dependencies]
+emu-input = { workspace = true }
+gilrs = { workspace = true }
+tracing = { workspace = true }

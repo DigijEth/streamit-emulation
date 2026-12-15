@@ -55,5 +55,21 @@ Use this with games you legally own, or with homebrew.
 
 - `libretro-sys` — raw FFI declarations for the libretro API. Hand-written,
   so no `libretro.h` or bindgen toolchain is needed to build.
+- `libretro-host` — finds installed cores and loads them.
+- `streamit-emulation` — the facade the StreamIt client uses: the libretro
+  buildbot core catalogue (stable bundles by default, nightlies opt-in,
+  archived stable builds for withdrawn cores) and stable-bundle extraction.
+  Never touches the network itself.
+- `emu-gamedb` — per-game fixes, keyed by the game id the StreamIt server
+  supplies. Bundles data converted from the PCSX2, DuckStation and Dolphin
+  databases (GPL, attributed in each file's `source` block) plus StreamIt's
+  own overlay.
+- `emu-romfetch` — hash-keyed local ROM cache and progressive range fetcher,
+  so a disc image can start before it has finished downloading. Declares a
+  transport trait; contains no HTTP client.
+- `emu-input` — the input binding vocabulary and device model.
+- `emu-input-hid` — controller capability probe and HID report codecs
+  (DualSense adaptive triggers, lightbar, rumble; DualShock 4).
+- `emu-input-gilrs` — gamepad backend over gilrs.
 
-_(More landing as the frontend is built out.)_
+See `CHANGELOG.md` for what changed and when.
