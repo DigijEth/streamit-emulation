@@ -19,6 +19,19 @@
 //! `Main.cpp`, mapped to its file, section and key through
 //! `Core/Config/MainSettings.cpp` and `GraphicsSettings.cpp`.
 //!
+//! # Which cores need a custom settings menu
+//!
+//! Checked in each catalogued core's libretro source (December 2026):
+//!
+//! - **Needs one:** Dolphin. Most of its settings live in `Dolphin.ini` and
+//!   `GFX.ini`, not in libretro options.
+//! - **Libretro options only, no menu needed:** PPSSPP (its libretro build
+//!   calls `g_Config.Load("", "")` with no file and never saves), Flycast, the
+//!   PS2 core (`libretro/ps2`), and every smaller core in the catalogue
+//!   (Snes9x, Mesen, mGBA and the rest), none of which write config files.
+//!
+//! A core added to the catalogue gets the same check before it ships.
+//!
 //! # Where the files are
 //!
 //! A core picks its folder from the directories the frontend hands it, so
